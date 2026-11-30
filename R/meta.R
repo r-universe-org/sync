@@ -47,7 +47,7 @@ needs_update <- function(universe){
     return(github_last_update('cran', 12))
   }
   if(universe == 'bioc' || universe == 'bioc-release'){
-    return(github_last_update('bioc', 12))
+    return(github_last_update('bioc', 12, universe = universe))
   }
   retry(git_clone(paste0('https://github.com/r-universe/', universe)))
   fullpath <- normalizePath(universe)
@@ -200,7 +200,8 @@ github_recent_updates <- function(org = 'cran', max = 100){
 }
 
 make_filter_list <- function(org){
-  if(format(Sys.time(), "%a-%H") == 'Sun-00'){
+  if(full_scan_due(org)){
+    print_message("Running full scan for %s", org)
     return(NULL)
   }
   if(org == 'cran'){
@@ -217,8 +218,29 @@ make_filter_list <- function(org){
   }
 }
 
-github_last_update <- function(org, hours = 1){
-  if(format(Sys.time(), "%a-%H") == 'Sun-00'){
+# Full scan on manual dispatch, and weekly in the first successful run on Sunday.
+# The control-room cron does not run reliably every hour, so do not require a specific hour.
+full_scan_due <- function(universe){
+  if(Sys.getenv('GITHUB_EVENT_NAME') == 'workflow_dispatch' &&
+     !(Sys.getenv('GITHUB_TRIGGERING_ACTOR') %in% c('', 'ropensci-bot'))){
+    return(TRUE)
+  }
+  if(format(Sys.time(), "%a", tz = 'UTC') != 'Sun'){
+    return(FALSE)
+  }
+  tryCatch({
+    url <- sprintf('/repos/r-universe/%s/actions/workflows/sync.yml/runs', universe)
+    since <- format(Sys.time(), "%Y-%m-%dT00:00:00Z", tz = 'UTC')
+    runs <- gh::gh(url, status = 'success', created = paste0('>=', since), per_page = 1)
+    runs$total_count == 0
+  }, error = function(e){
+    message("Failed to list sync runs: ", e$message)
+    FALSE
+  })
+}
+
+github_last_update <- function(org, hours = 1, universe = org){
+  if(full_scan_due(universe)){
     return('.registry') # Weekly full scan
   }
   latest <- gh::gh("/orgs/{org}/repos", org = org, sort = 'pushed', per_page = 1)[[1]]
