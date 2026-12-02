@@ -87,7 +87,7 @@ sync_from_registry <- function(monorepo_url = Sys.getenv('MONOREPO_URL')){
 
   # Very basic fair use check for now
   registry_name <- basename(gert::git_submodule_info(".registry")$url)
-  if(!(registry_name %in% c("ropensci.r-universe.dev", "cran-to-git", "community", "production", "cranhaven.r-universe.dev", "kwb-r.r-universe.dev", "manifest"))){
+  if(!(registry_name %in% c("ropensci.r-universe.dev", "cran-to-git", "community", "production", "cranhaven.r-universe.dev", "kwb-r.r-universe.dev", "manifest", "renova-r.r-universe.dev"))){
     if(length(read_registry_list()) > 150){
       stop("Personal universes are currently limited to 150 packages")
     }
